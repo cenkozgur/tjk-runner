@@ -1,0 +1,16 @@
+# tjk-clock · Ücretsiz Cloudflare Cron Trigger → GitHub Actions "tick" iş akışını tetikler.
+# Gizli: GH_PAT (npx wrangler secret put GH_PAT). Deploy: cd clock && npx wrangler deploy
+name = "tjk-clock"
+main = "src/index.js"
+compatibility_date = "2026-05-01"
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[vars]
+REPO = "cenkozgur/tjk-runner"
+WORKFLOW = "tick.yml"
+# Gündüz aralığı (dk) ve gündüz saatleri (TR). Gece her 30 dk.
+DAY_EVERY_MIN = "10"
+DAY_START_HOUR = "8"
+DAY_END_HOUR = "24"
