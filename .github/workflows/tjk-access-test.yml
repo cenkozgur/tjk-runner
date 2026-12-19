@@ -1,24 +1,21 @@
 name: tjk-access-test
-# Tek seferlik: GitHub sunucusundan TJK sayfalarına erişilebiliyor mu?
-# Sayfa içeriği loga yazılmaz; yalnız HTTP kodu, boyut, süre, tarih kontrolü.
+# Tanı: sonuç sayfaları sıralı (3 sn arayla) istenince 429 alınıyor mu? İçerik loga yazılmaz.
 on: workflow_dispatch
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
-      - name: Probe TJK
+      - name: Sıralı sonuç isteği
         run: |
-          T=$(TZ=Europe/Istanbul date +%d/%m/%Y); Y=$(TZ=Europe/Istanbul date -d yesterday +%d/%m/%Y)
-          B=https://www.tjk.org/TR/YarisSever/Info
-          probe() {
-            out=$(curl -s -o /tmp/p.html -w '%{http_code} %{size_download} %{time_total}' -m 30 -A 'curl/8.7.1' -H 'Accept-Language: tr-TR,tr;q=0.9' "$2" || echo "000 0 timeout")
-            tabs=$(grep -c 'gunluk-tabs' /tmp/p.html 2>/dev/null || echo 0)
-            hasdate=$(grep -c "$3" /tmp/p.html 2>/dev/null || echo 0)
-            echo "$1 → http/bytes/sn: $out | gunluk-tabs: $tabs | tarih geçiyor: $hasdate"
-          }
-          probe "program bugün " "$B/Page/GunlukYarisProgrami" "$T"
-          probe "sonuç bugün   " "$B/Page/GunlukYarisSonuclari" "$T"
-          probe "sonuç dün     " "$B/Page/GunlukYarisSonuclari?QueryParameter_Tarih=$Y&Era=yesterday" "$Y"
-          probe "program Data  " "$B/Data/GunlukYarisProgrami?QueryParameter_Tarih=${T//\//%2F}" "$T"
-          echo "runner IP bölgesi: $(curl -s -m 10 https://ipinfo.io/country || echo ?)"
+          B=https://www.tjk.org/TR/YarisSever/Info/Page/GunlukYarisSonuclari
+          for round in 1 2 3; do
+            code=$(curl -s -o /tmp/t.html -w '%{http_code}' -m 30 -A 'curl/8.7.1' -H 'Accept-Language: tr-TR,tr;q=0.9' "$B")
+            echo "tur $round · sekme sayfası: $code"
+            for href in $(grep -oE 'href="[^"]*GunlukYarisSonuclari[^"]*SehirId=[0-9]+[^"]*"' /tmp/t.html | sed 's/href="//; s/"$//; s/&amp;/\&/g' | sort -u); do
+              sleep 3
+              c=$(curl -s -o /dev/null -w '%{http_code}' -m 30 -A 'curl/8.7.1' -H 'Accept-Language: tr-TR,tr;q=0.9' "https://www.tjk.org$href")
+              echo "   hipodrom $(echo "$href" | grep -oE 'SehirAdi=[^&]*' | head -1): $c"
+            done
+            sleep 20
+          done
