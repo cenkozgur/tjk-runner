@@ -1,0 +1,60 @@
+name: tick
+# Cloudflare Worker (clock/) her 5 dakikada bir workflow_dispatch ile tetikler.
+# Mod: girdi > depo değişkeni TICK_MODE > 'dry'. dry = push yok.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'dry | live (boş = depo değişkeni TICK_MODE)'
+        required: false
+        default: ''
+concurrency:
+  group: tick
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TZ: Europe/Istanbul
+      MODE: ${{ inputs.mode || vars.TICK_MODE || 'dry' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: runner
+      - uses: actions/checkout@v4
+        with:
+          repository: cenkozgur/horse-racing-predictor
+          token: ${{ secrets.TJK_PAT }}
+          path: hrp
+          fetch-depth: 1
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/data/odds-snapshots/
+            !/_deprecated/
+      - uses: actions/checkout@v4
+        with:
+          repository: cenkozgur/tjk-data
+          token: ${{ secrets.TJK_PAT }}
+          path: mirror
+          fetch-depth: 1
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/data/odds-snapshots/
+            !/data/odds-steam-counterfactual/
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: hrp/package-lock.json
+      - name: npm ci
+        working-directory: hrp
+        run: npm ci --no-audit --no-fund
+      - name: Tik
+        run: bash runner/scripts/cloud-tick.sh
