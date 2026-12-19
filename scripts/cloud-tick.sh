@@ -19,9 +19,13 @@ mkdir -p data/daily && cp -n "$M"/data/daily/*.json data/daily/ 2>/dev/null || t
 node "$R/scripts/bootstrap-state.mjs" "$H" || { say "HATA: durum kurulamadı"; exit 1; }
 
 # 1) Sonuçlar + ikramiye + öğrenme (her tik)
-results="ok"
-node scripts/fetch-daily-results.js 2>&1 | tail -3 || results="failed"
-say "sonuç çekimi: $results"
+# TJK sonuç sayfaları aralıklı 429 veriyor (Mac'te de); 20 sn / 40 sn bekleyip yeniden dene.
+results="failed"
+for i in 1 2 3; do
+  if node scripts/fetch-daily-results.js 2>&1 | tail -3; then results="ok"; break; fi
+  [ $i -lt 3 ] && sleep $((i * 20))
+done
+say "sonuç çekimi: $results (deneme $i)"
 
 # 2) Bugünün kuponu yoksa üret (sabah)
 today=$(TZ=Europe/Istanbul date +%Y-%m-%d)
