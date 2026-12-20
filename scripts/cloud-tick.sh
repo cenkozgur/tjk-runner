@@ -31,11 +31,11 @@ say "sonuç çekimi: $results (deneme $i)"
 today=$(TZ=Europe/Istanbul date +%Y-%m-%d)
 if [ ! -f "memory/predictions/$today.json" ]; then
   say "bugün ($today) için kupon yok → üretiliyor"
-  node src/log-today-predictions.js 2>&1 | tail -5 || say "UYARI: log-today-predictions başarısız"
+  node src/log-today-predictions.js 2>&1 | grep -v DeprecationWarning | tail -12 || say "UYARI: log-today-predictions başarısız"
 fi
 
 # 3) Kupon dondurma / overlay
-node scripts/sweep-overlay-and-freeze.js 2>&1 | tail -1 || say "UYARI: sweep başarısız"
+node scripts/sweep-overlay-and-freeze.js 2>&1 | grep -E "\[TJK\]|\[sweep\]" | tail -6 || say "UYARI: sweep başarısız"
 
 # 4) predictor reposu: commit (+ live ise push)
 git add data/daily/ data/results/ memory/ 2>/dev/null || true
