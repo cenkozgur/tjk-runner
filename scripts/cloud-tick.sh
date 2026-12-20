@@ -68,6 +68,6 @@ fi
 
 # 6) Deneme modunda: bugünün kuponlarını GitHub'daki (Mac'in yazdığı) ile karşılaştır
 if [ "$MODE" = "dry" ]; then
-  node "$R/scripts/compare-today.mjs" "$H" "$today" >> "$S" 2>&1 || true
+  node "$R/scripts/compare-today.mjs" "$H" "$today" 2>&1 | tee -a "$S" || true
 fi
 exit "${FAIL:-0}"
