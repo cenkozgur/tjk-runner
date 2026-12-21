@@ -45,6 +45,14 @@ if [ -n "$sealed_file" ]; then
   fi
 fi
 
+# Deneme modunda TJK'ya HİÇ istek atılmaz (2026-12-21, kullanıcı onaylı): TJK Mac'e ve
+# Cloudflare yoluna sık 429 veriyor; deneme tikinin çektiği veri hiçbir yere yazılmıyordu.
+# Yedek mühür (yukarıda) TJK'ya gitmediği için çalışmaya devam eder.
+if [ "$MODE" = "dry" ]; then
+  say "deneme modu: TJK'ya gidilmedi (yalnız yedek mühür)"
+  exit "${FAIL:-0}"
+fi
+
 # 1) Sonuçlar + ikramiye + öğrenme (her tik)
 # TJK sonuç sayfaları aralıklı 429 veriyor (Mac'te de); 20 sn / 40 sn bekleyip yeniden dene.
 results="failed"
