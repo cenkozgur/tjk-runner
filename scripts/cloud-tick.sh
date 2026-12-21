@@ -18,6 +18,33 @@ git config user.name "tjk-cloud"; git config user.email "tjk-cloud@users.noreply
 mkdir -p data/daily && cp -n "$M"/data/daily/*.json data/daily/ 2>/dev/null || true
 node "$R/scripts/bootstrap-state.mjs" "$H" || { say "HATA: durum kurulamadı"; exit 1; }
 
+# 0b) YEDEK MÜHÜR — MODE'dan bağımsız CANLI (kullanıcı onaylı 2026-12-21).
+# Mac ≥8 dk sessizse ve bir altılıya 2–20 dk kaldıysa taslak kupon son program kaydıyla
+# mühürlenir; YALNIZ o günün kupon dosyası iki depoya gönderilir. Mac uyanınca
+# scripts/import-remote-seals.mjs bu mührü yerel kaydına alır.
+seal_push() { # $1 depo dizini, $2 dosya
+  ( cd "$1" && git add "$2" && git commit -q -m "seal(cloud): $(ts) yedek mühür — Mac sessiz" -- "$2" || exit 1
+    for i in 1 2 3; do
+      git push -q origin HEAD:main 2>&1 && exit 0
+      git fetch -q --depth=50 origin main && git rebase -q origin/main 2>&1 || { git rebase --abort 2>/dev/null; exit 2; }
+      sleep $((i * 2)); done; exit 1 )
+}
+seal_out=$(node "$R/scripts/backup-seal.mjs" "$H" 2>&1 | grep -v -i deprecation)
+echo "$seal_out"
+echo "$seal_out" | grep '^\[yedek-mühür\]' | sed 's/^\[yedek-mühür\] /yedek mühür: /' | while IFS= read -r l; do say "$l"; done
+sealed_file=$(echo "$seal_out" | sed -n 's/^SEALED //p')
+if [ -n "$sealed_file" ]; then
+  if seal_push "$H" "$sealed_file"; then
+    say "yedek mühür → predictor push ✓"
+    mkdir -p "$M/memory/predictions" && cp "$H/$sealed_file" "$M/$sealed_file"
+    seal_push "$M" "$sealed_file" && say "yedek mühür → tjk-data push ✓" || say "HATA: yedek mühür tjk-data push başarısız"
+  else
+    say "yedek mühür GÖNDERİLEMEDİ (Mac aynı anda yazmış olabilir) — Mac'inki geçerli"
+    git -C "$H" reset -q --hard origin/main 2>/dev/null || true
+    node "$R/scripts/bootstrap-state.mjs" "$H" >/dev/null 2>&1 || true
+  fi
+fi
+
 # 1) Sonuçlar + ikramiye + öğrenme (her tik)
 # TJK sonuç sayfaları aralıklı 429 veriyor (Mac'te de); 20 sn / 40 sn bekleyip yeniden dene.
 results="failed"
