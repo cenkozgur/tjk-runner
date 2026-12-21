@@ -22,6 +22,7 @@ const imp = (p) => import(pathToFileURL(path.join(H, p)).href);
 const { getPredictionLogEntries, logPredictions } = await imp('src/memory-manager.js');
 const { firstRaceStart } = await imp('src/prediction-integrity.js');
 const { loadLatestProgram } = await imp('src/program-snapshot.js');
+const { buildShadowCoupon } = await imp('src/shadow-coupon.js');
 
 const log = (m) => console.log(`[yedek-mühür] ${m}`);
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date(NOW));
@@ -51,8 +52,12 @@ const turns = entry.ganyanTurns.map((t) => {
   // Mac'in mührüyle aynı tanım (predictor.js hasRealOdds): ilk ayakta 1–100 arası gerçek oran var mı.
   const first = latest.races.find((r) => r.venue === t.venue && Number(r.raceNo) === Number(t.startRaceNo));
   const hasOdds = !!first?.horses?.some((h) => Number(h.odds) > 1 && Number(h.odds) < 100);
+  // Sürpriz kupon mühür anındaki programla yeniden kurulur (Mac'in mührüyle aynı); kurulamazsa eskisi kalır.
+  let shadow = null;
+  try { shadow = buildShadowCoupon(latest.races.filter((r) => r.venue === t.venue), t.startRaceNo); } catch { /* eskisi kalır */ }
   return {
     ...t,
+    ...(shadow && !shadow.unavailable ? { shadowCoupon: shadow } : {}),
     oddsAvailable: hasOdds,
     degraded: !hasOdds,
     picks: (t.picks || []).map((p) => (p.overlay ? { ...p, overlay: { ...p.overlay, status: 'frozen' } } : p)),
