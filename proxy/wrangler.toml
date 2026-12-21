@@ -1,0 +1,5 @@
+name = "tjk-proxy"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+# Bulut tikinin TJK isteklerini Cloudflare üzerinden geçirir (GitHub IP'leri 429 alıyor).
+# Yalnız https://www.tjk.org/TR/... ; PROXY_KEY sırrı olmadan istek kabul edilmez.

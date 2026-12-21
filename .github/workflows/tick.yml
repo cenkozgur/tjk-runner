@@ -20,6 +20,10 @@ jobs:
     env:
       TZ: Europe/Istanbul
       MODE: ${{ inputs.mode || vars.TICK_MODE || 'dry' }}
+      # TJK istekleri Cloudflare ara servisinden (proxy/) geçer; değişken boşsa doğrudan.
+      TJK_PROXY_URL: ${{ vars.TJK_PROXY_URL }}
+      TJK_PROXY_KEY: ${{ secrets.TJK_PROXY_KEY }}
+      NODE_OPTIONS: --require ${{ github.workspace }}/runner/scripts/tjk-proxy-preload.cjs
     steps:
       - uses: actions/checkout@v4
         with:
