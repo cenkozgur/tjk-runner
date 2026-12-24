@@ -15,13 +15,14 @@ if (!H) throw new Error('usage: backup-seal.mjs <hrp-dir> [--now ISO]');
 const nowArg = process.argv.indexOf('--now');
 const NOW = nowArg > 0 ? Date.parse(process.argv[nowArg + 1]) : Date.now();
 const MAC_STALE_MIN = Number(process.env.MAC_STALE_MIN || 8);
-const SEAL_MAX_MIN = 20; // en erken: başlangıçtan 20 dk önce
-const SEAL_MIN_MIN = 2;  // en geç: başlangıçtan 2 dk önce (push süresi payı)
+const SEAL_MAX_MIN = 5; // başlangıca beş dakikadan fazla varken asla mühürleme
+const SEAL_MIN_MIN = 0;  // başlamış koşuya mühür yok
 
 const imp = (p) => import(pathToFileURL(path.join(H, p)).href);
 const { getPredictionLogEntries, logPredictions } = await imp('src/memory-manager.js');
 const { firstRaceStart } = await imp('src/prediction-integrity.js');
 const { loadLatestProgram } = await imp('src/program-snapshot.js');
+const { currentCoupon } = await imp('src/current-coupon.js');
 const { buildShadowCoupon } = await imp('src/shadow-coupon.js');
 
 const log = (m) => console.log(`[yedek-mühür] ${m}`);
@@ -53,10 +54,17 @@ const turns = entry.ganyanTurns.map((t) => {
   const first = latest.races.find((r) => r.venue === t.venue && Number(r.raceNo) === Number(t.startRaceNo));
   const hasOdds = !!first?.horses?.some((h) => Number(h.odds) > 1 && Number(h.odds) < 100);
   // Sürpriz kupon mühür anındaki programla yeniden kurulur (Mac'in mührüyle aynı); kurulamazsa eskisi kalır.
+  const update = first && currentCoupon(latest.races, first, NOW);
+  if (update && (!update.variants.length || !update.shadow)) {
+    sealed.delete(t.venue+'::'+t.windowId);
+    log('Koşmaz sonrası güvenilir kupon yok, eski taslak mühürlenmedi');
+    return t;
+  }
   let shadow = null;
   try { shadow = buildShadowCoupon(latest.races.filter((r) => r.venue === t.venue), t.startRaceNo); } catch { /* eskisi kalır */ }
   return {
     ...t,
+    ...(update ? {variants:update.variants, agfAt:update.at, couponSource:'agf'} : {}),
     ...(shadow && !shadow.unavailable ? { shadowCoupon: shadow } : {}),
     oddsAvailable: hasOdds,
     degraded: !hasOdds,
@@ -68,6 +76,7 @@ const turns = entry.ganyanTurns.map((t) => {
 });
 
 // Gerçek saatle yazılır: frozenAt ve uygunluk (koşudan önce mi) protectTurn'de bugünün saatine göre belirlenir.
+if (!sealed.size) process.exit(0);
 logPredictions({ date: today, venues: entry.venues || [], racePredictions: entry.racePredictions, ganyanTurns: turns });
 const after = getPredictionLogEntries().find((e) => e.date === today);
 for (const key of sealed) {

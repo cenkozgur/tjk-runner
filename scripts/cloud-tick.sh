@@ -19,7 +19,7 @@ mkdir -p data/daily && cp -n "$M"/data/daily/*.json data/daily/ 2>/dev/null || t
 node "$R/scripts/bootstrap-state.mjs" "$H" || { say "HATA: durum kurulamadı"; exit 1; }
 
 # 0b) YEDEK MÜHÜR — MODE'dan bağımsız CANLI (kullanıcı onaylı 2026-12-21).
-# Mac ≥8 dk sessizse ve bir altılıya 2–20 dk kaldıysa taslak kupon son program kaydıyla
+# Mac ≥8 dk sessizse ve bir altılıya son 5 dk kaldıysa taslak kupon son program kaydıyla
 # mühürlenir; YALNIZ o günün kupon dosyası iki depoya gönderilir. Mac uyanınca
 # scripts/import-remote-seals.mjs bu mührü yerel kaydına alır.
 seal_push() { # $1 depo dizini, $2 dosya
